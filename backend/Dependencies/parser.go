@@ -3,6 +3,7 @@ package Dependencies
 import (
 	"bufio"
 	"fmt"
+	"io"
 	"os"
 	"strconv"
 	"strings"
@@ -15,11 +16,15 @@ func ParseInput(filename string) (*Graph, string, error) {
 		return nil, "", fmt.Errorf("could not open file: %w", err)
 	}
 	defer file.Close()
+	return ParseReader(file)
+}
 
-	scanner := bufio.NewScanner(file)
+// ParseReader parses a colony from a stream without requiring a file on disk.
+func ParseReader(input io.Reader) (*Graph, string, error) {
+	scanner := bufio.NewScanner(input)
 	graph := NewGraph()
 
-	var inputLines string
+	var inputLines strings.Builder
 
 	step := 0 // 0: expected ants, 1: matching rooms, 2: matching links
 	isStartNext := false
@@ -29,20 +34,21 @@ func ParseInput(filename string) (*Graph, string, error) {
 		line := scanner.Text()
 		trimmedLine := strings.TrimSpace(line)
 		if trimmedLine == "" {
-			continue 
-			}
+			continue
+		}
 
-		inputLines += line + "\n"
+		inputLines.WriteString(line)
+		inputLines.WriteByte('\n')
 
 		// Handle comments and commands
 		if strings.HasPrefix(trimmedLine, "#") {
 			if trimmedLine == "##start" {
-				if step == 2 || isStartNext || isEndNext{
+				if step == 2 || isStartNext || isEndNext {
 					return nil, "", ErrInvalidFormat // Coordinates cannot come after links
 				}
 				isStartNext = true
 			} else if trimmedLine == "##end" {
-				if step == 2 || isEndNext || isStartNext{
+				if step == 2 || isEndNext || isStartNext {
 					return nil, "", ErrInvalidFormat
 				}
 				isEndNext = true
@@ -74,7 +80,7 @@ func ParseInput(filename string) (*Graph, string, error) {
 				}
 			} else {
 				// Parse room
-				if strings.Contains(trimmedLine, "-"){
+				if strings.Contains(trimmedLine, "-") {
 					return nil, "", ErrInvalidFormat
 				}
 				err := parseRoom(graph, trimmedLine, isStartNext, isEndNext)
@@ -104,7 +110,7 @@ func ParseInput(filename string) (*Graph, string, error) {
 		return nil, "", ErrMissingEnd
 	}
 
-	return graph, inputLines, nil
+	return graph, inputLines.String(), nil
 }
 
 func parseRoom(graph *Graph, line string, isStart, isEnd bool) error {
@@ -125,7 +131,7 @@ func parseRoom(graph *Graph, line string, isStart, isEnd bool) error {
 	}
 
 	room := &Room{Name: name, X: x, Y: y}
-	
+
 	if !graph.AddRoom(room) {
 		return ErrDuplicateRoom
 	}
